@@ -16,6 +16,7 @@ import {
 } from 'recharts';
 import { format, eachDayOfInterval, isSameDay } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
+import { Share2 } from 'lucide-react';
 
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../ui/card';
 import { Button } from '../ui/button';
@@ -149,6 +150,40 @@ export function DashboardCharts({ transactions, startDate, endDate }: DashboardC
       .sort((a, b) => b.value - a.value)
       .slice(0, topCustomersLimit);
   }, [transactions, customers, topCustomersLimit]);
+
+  const handleShareTopCustomersWhatsApp = () => {
+    if (topCustomersData.length === 0) return;
+
+    const periodStr =
+      startDate && endDate
+        ? `${format(startDate, 'dd/MM/yyyy')} a ${format(endDate, 'dd/MM/yyyy')}`
+        : '';
+
+    let message = `*TOP ${topCustomersLimit} CLIENTES QUE MAIS GASTARAM*\n`;
+    if (periodStr) {
+      message += `*Período:* ${periodStr}\n`;
+    }
+    message += `--------------------------------\n\n`;
+
+    topCustomersData.forEach((customer, index) => {
+      const pos = index + 1;
+      const ordersLabel = customer.orders === 1 ? 'pedido' : 'pedidos';
+      message += `*${pos}º lugar:* ${customer.name}\n`;
+      message += `- Valor gasto: *${formatCurrency(customer.value)}*\n`;
+      message += `- Total de pedidos: *${customer.orders} ${ordersLabel}*\n\n`;
+    });
+
+    const totalRankingValue = topCustomersData.reduce((acc, c) => acc + c.value, 0);
+    const totalRankingOrders = topCustomersData.reduce((acc, c) => acc + c.orders, 0);
+
+    message += `--------------------------------\n`;
+    message += `*Resumo do Top ${topCustomersData.length}:*\n`;
+    message += `- Valor total: *${formatCurrency(totalRankingValue)}*\n`;
+    message += `- Total de pedidos: *${totalRankingOrders} ${totalRankingOrders === 1 ? 'pedido' : 'pedidos'}*`;
+
+    const encodedMessage = encodeURIComponent(message);
+    window.open(`https://wa.me/?text=${encodedMessage}`, '_blank');
+  };
 
   // Processamento de dados para o gráfico de canais de venda (PDV vs Loja Online)
   const salesChannelData = useMemo(() => {
@@ -367,7 +402,7 @@ export function DashboardCharts({ transactions, startDate, endDate }: DashboardC
               <CardTitle className="text-lg font-bold">Top {topCustomersLimit} Clientes que mais gastaram</CardTitle>
               <CardDescription>Valor total gasto por cliente no período</CardDescription>
             </div>
-            <div className="flex items-center gap-1 self-start sm:self-auto">
+            <div className="flex flex-wrap items-center gap-1 self-start sm:self-auto">
               {[5, 10, 15, 20].map((limit) => (
                 <Button
                   key={limit}
@@ -380,6 +415,18 @@ export function DashboardCharts({ transactions, startDate, endDate }: DashboardC
                   Top {limit}
                 </Button>
               ))}
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleShareTopCustomersWhatsApp}
+                disabled={topCustomersData.length === 0}
+                title="Compartilhar ranking via WhatsApp"
+                className="h-7 px-2.5 text-xs ml-1 bg-green-50 text-green-700 hover:bg-green-100 border-green-200 dark:bg-green-950/40 dark:text-green-400 dark:border-green-800 dark:hover:bg-green-900/50"
+              >
+                <Share2 className="h-3.5 w-3.5 mr-1.5" />
+                WhatsApp
+              </Button>
             </div>
           </CardHeader>
           <CardContent>
