@@ -126,3 +126,28 @@ export function imageFileToBase64(
     };
   });
 }
+
+export const CHRISTMAS_EVE_TIME_SLOTS = ['16:00', '17:00', '18:00'];
+
+export function isChristmasEveOnlyProduct(productName?: string): boolean {
+  if (!productName) return false;
+  const normalized = productName
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  return (
+    normalized.includes('bombom de uva na travessa') ||
+    normalized.includes('bombom de morango na travessa') ||
+    normalized.includes('merengue de abacaxi na travessa')
+  );
+}
+
+export function getNextChristmasEveDate(referenceDate = new Date()): Date {
+  const year = referenceDate.getFullYear();
+  const christmasEveThisYear = new Date(year, 11, 24, 23, 59, 59, 999);
+  const targetYear = referenceDate > christmasEveThisYear ? year + 1 : year;
+  return new Date(targetYear, 11, 24, 0, 0, 0, 0);
+}

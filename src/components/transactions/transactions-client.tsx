@@ -142,6 +142,67 @@ export function TransactionsClient() {
       window.open(`https://wa.me/?text=${encodedMessage}`, '_blank');
   };
 
+  const formatOrderForWhatsApp = (t: (typeof upcomingDeliveries)[number]) => {
+      const customerRecord = customers.find(c => c.id === t.customerId);
+      const customerName = customerRecord?.name || t.customerInfo?.name || t.description.match(/Cliente: (.*?)(?: -|$)/)?.[1];
+      const deliveryDate = t.scheduledAt ? format(t.scheduledAt.toDate(), "dd/MM/yyyy 'às' HH:mm") : '';
+      const isStorefront = Boolean(t.fromStorefront || t.customerInfo);
+      const originLabel = isStorefront ? 'Loja Online' : 'PDV';
+      const orderTitle = `${t.orderNumber ? `#${t.orderNumber} - ` : ''}${t.description}`;
+      const paymentStatus = t.status === 'paid' ? 'Pago' : 'Pendente';
+
+      let block = `*${orderTitle}*\n`;
+      if (customerName) block += `- Cliente: ${customerName}\n`;
+      if (deliveryDate) block += `- Agendado para: *${deliveryDate}*\n`;
+      block += `- Origem: ${originLabel}\n`;
+      block += `- Valor: *${formatCurrency(t.amount)}* (${paymentStatus})\n`;
+      if (t.downPayment && t.downPayment > 0) {
+          const remaining = Math.max(0, t.amount - t.downPayment);
+          block += `- Entrada: ${formatCurrency(t.downPayment)} | Restante: *${formatCurrency(remaining)}*\n`;
+      }
+      if (t.additionalDescription?.trim()) {
+          block += `- Obs.: ${t.additionalDescription.trim()}\n`;
+      }
+      if (t.deliveryType === 'delivery') {
+          const addr = t.customerInfo || customerRecord;
+          const addressParts = [
+              addr?.street ? `${addr.street}${addr.number ? `, ${addr.number}` : ''}` : '',
+              addr?.complement || '',
+              addr?.neighborhood || '',
+              addr?.city || '',
+          ].filter(Boolean);
+          if (addressParts.length > 0) {
+              block += `- Endereço: ${addressParts.join(' - ')}\n`;
+          }
+      }
+      return block;
+  };
+
+  const handleShareUpcomingWhatsApp = (ordersToShare = filteredUpcomingDeliveries) => {
+      if (ordersToShare.length === 0) return;
+
+      const isSingle = ordersToShare.length === 1;
+      let message = isSingle
+          ? `*PEDIDO AGENDADO / A PRODUZIR*\n--------------------------------\n\n`
+          : `*PEDIDOS AGENDADOS / A PRODUZIR (${ordersToShare.length})*\n--------------------------------\n\n`;
+
+      ordersToShare.forEach((t, idx) => {
+          message += formatOrderForWhatsApp(t);
+          if (idx < ordersToShare.length - 1) {
+              message += `\n`;
+          }
+      });
+
+      if (!isSingle) {
+          const totalValue = ordersToShare.reduce((sum, t) => sum + t.amount, 0);
+          message += `\n--------------------------------\n`;
+          message += `*Resumo:* ${ordersToShare.length} pedidos | Total: *${formatCurrency(totalValue)}*`;
+      }
+
+      const encodedMessage = encodeURIComponent(message);
+      window.open(`https://wa.me/?text=${encodedMessage}`, '_blank');
+  };
+
   const handleMarkAsPaid = (transactionId: string, paymentMethod: PaymentMethod, transactionUserId?: string) => {
     if (isUserLoading || !user || !firestore) {
         toast({ variant: "destructive", title: "Erro", description: "Usuário não autenticado." });
@@ -368,6 +429,18 @@ export function TransactionsClient() {
                                   onChange={(e) => setUpcomingSearchTerm(e.target.value)}
                               />
                           </div>
+                          {filteredUpcomingDeliveries.length > 0 && (
+                              <Button
+                                  type="button"
+                                  variant="outline"
+                                  onClick={() => handleShareUpcomingWhatsApp(filteredUpcomingDeliveries)}
+                                  title="Compartilhar pedidos agendados via WhatsApp"
+                                  className="bg-green-50 text-green-700 hover:bg-green-100 border-green-200 shrink-0"
+                              >
+                                  <Share2 className="h-4 w-4 sm:mr-2" />
+                                  <span className="hidden sm:inline">WhatsApp</span>
+                              </Button>
+                          )}
                       </div>
                   </div>
               </CardHeader>
@@ -441,6 +514,16 @@ export function TransactionsClient() {
                                   </DropdownMenuContent>
                               </DropdownMenu>
                           )}
+                          <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => handleShareUpcomingWhatsApp([t])}
+                              title="Compartilhar este pedido no WhatsApp"
+                              className="text-green-700 hover:text-green-800 hover:bg-green-100/70"
+                          >
+                              <Share2 className="w-4 h-4" />
+                          </Button>
                           <EditTransactionSheet transaction={t} />
                           <DeleteTransactionButton transactionId={t.id} transactionUserId={t.userId} />
                       </div>

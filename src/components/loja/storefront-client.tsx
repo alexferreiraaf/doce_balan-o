@@ -9,7 +9,7 @@ import { Card, CardContent, CardHeader } from '../ui/card';
 import { Button } from '../ui/button';
 import { Package, ShoppingCart, Tag, Trash2, X, Plus, Minus, Flame, Clock, Percent, ChevronDown, ChevronRight, MapPin, MessageCircle } from 'lucide-react';
 import Image from 'next/image';
-import { formatCurrency } from '@/lib/utils';
+import { formatCurrency, isChristmasEveOnlyProduct } from '@/lib/utils';
 import { WhiskIcon } from '../icons/whisk-icon';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetFooter } from '../ui/sheet';
 import { ScrollArea } from '../ui/scroll-area';
@@ -472,6 +472,12 @@ export function StorefrontClient({
                             Pedido mínimo: {minQty} unidades
                         </p>
                     )}
+                    {isChristmasEveOnlyProduct(product.name) && (
+                        <p className="text-xs font-semibold text-red-700 dark:text-amber-300 mt-1.5 flex items-center gap-1">
+                            <Clock className="w-3.5 h-3.5 shrink-0" />
+                            Exclusivo p/ 24/12 das 16:00 às 18:00
+                        </p>
+                    )}
                 </div>
                 <div className="flex justify-between items-end mt-4">
                     <div className="flex flex-col items-start">
@@ -911,6 +917,11 @@ export function StorefrontClient({
                           {formatCurrency(item.promotionalPrice ?? item.price)}
                           {getMinimumQuantity(item.name) > 1 && ` • Mín. ${getMinimumQuantity(item.name)} un.`}
                         </p>
+                        {isChristmasEveOnlyProduct(item.name) && (
+                          <p className="text-[11px] font-medium text-red-700 dark:text-amber-300 mt-0.5">
+                            Exclusivo p/ 24/12 das 16:00 às 18:00
+                          </p>
+                        )}
                         <div className="flex items-center gap-2 mt-2">
                           <Button variant="outline" size="icon" className="h-7 w-7" onClick={() => handleUpdateQuantity(item.id, item.quantity - 1)}>
                             <Minus className="h-4 w-4" />

@@ -35,7 +35,7 @@ import { FirestorePermissionError } from '@/firebase/errors';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { useProducts } from '@/app/lib/hooks/use-products';
 import { AddProductDialog } from '../products/add-product-dialog';
-import { formatCurrency, cn } from '@/lib/utils';
+import { formatCurrency, cn, isChristmasEveOnlyProduct, getNextChristmasEveDate, CHRISTMAS_EVE_TIME_SLOTS } from '@/lib/utils';
 import type { Product, Transaction, Customer, Optional, SelectedOptional, CartItem } from '@/app/lib/types';
 import { RadioGroup, RadioGroupItem } from '../ui/radio-group';
 import { useCustomers } from '@/app/lib/hooks/use-customers';
@@ -207,6 +207,23 @@ const formSchema = z.object({
 }, {
     message: 'Por favor, selecione um horário.',
     path: ['scheduledTime'],
+}).refine(data => {
+    if (data.fromStorefront && data.cartItems?.some(item => isChristmasEveOnlyProduct(item.name))) {
+        if (!data.scheduledDate) return false;
+        return data.scheduledDate.getDate() === 24 && data.scheduledDate.getMonth() === 11;
+    }
+    return true;
+}, {
+    message: 'Este produto só pode ser encomendado para o dia 24/12.',
+    path: ['scheduledDate'],
+}).refine(data => {
+    if (data.fromStorefront && data.cartItems?.some(item => isChristmasEveOnlyProduct(item.name))) {
+        return !!data.scheduledTime && CHRISTMAS_EVE_TIME_SLOTS.includes(data.scheduledTime);
+    }
+    return true;
+}, {
+    message: 'Para este produto, o horário deve ser das 16:00 às 18:00.',
+    path: ['scheduledTime'],
 });
 
 
@@ -225,7 +242,11 @@ interface TransactionFormProps {
     fromStorefront?: boolean;
 }
 
-const getAvailableDates = (isStorefront: boolean) => {
+const getAvailableDates = (isStorefront: boolean, isChristmasEveOnly: boolean = false) => {
+    if (isStorefront && isChristmasEveOnly) {
+        return [getNextChristmasEveDate()];
+    }
+
     const dates = [];
     const today = new Date();
     // Check for the next 60 days
@@ -244,7 +265,10 @@ const getAvailableDates = (isStorefront: boolean) => {
     return dates;
 };
 
-const getAvailableTimeSlots = (isStorefront: boolean) => {
+const getAvailableTimeSlots = (isStorefront: boolean, isChristmasEveOnly: boolean = false) => {
+    if (isStorefront && isChristmasEveOnly) {
+        return CHRISTMAS_EVE_TIME_SLOTS;
+    }
     if (isStorefront) {
         return ['12:00', '13:00', '14:00', '15:00', '16:00', '17:00', '18:00'];
     }
@@ -274,13 +298,17 @@ export function TransactionForm({ setSheetOpen, onSaleFinalized, cart, cartTotal
   const [availableDates, setAvailableDates] = useState<Date[]>([]);
   const [isClient, setIsClient] = useState(false);
   const isPOSSale = !!cart;
+  const hasChristmasEveOnlyItem = useMemo(
+    () => Boolean(fromStorefront && cart?.some((item) => isChristmasEveOnlyProduct(item.name))),
+    [fromStorefront, cart]
+  );
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
-        setAvailableDates(getAvailableDates(fromStorefront));
+        setAvailableDates(getAvailableDates(fromStorefront, hasChristmasEveOnlyItem));
     }
     setIsClient(true);
-  }, [fromStorefront]);
+  }, [fromStorefront, hasChristmasEveOnlyItem]);
 
 
   const form = useForm<TransactionFormValues>({
@@ -331,6 +359,27 @@ export function TransactionForm({ setSheetOpen, onSaleFinalized, cart, cartTotal
   const deliveryFee = form.watch('deliveryFee');
   const discount = form.watch('discount');
   const cartItemsValue = form.watch('cartItems');
+
+  // Auto-select 24/12 and validate time slot for Christmas Eve-only products
+  useEffect(() => {
+    if (!hasChristmasEveOnlyItem) return;
+
+    const christmasEve = getNextChristmasEveDate();
+    const currentDate = form.getValues('scheduledDate');
+    if (
+      !currentDate ||
+      currentDate.getDate() !== 24 ||
+      currentDate.getMonth() !== 11 ||
+      currentDate.getFullYear() !== christmasEve.getFullYear()
+    ) {
+      form.setValue('scheduledDate', christmasEve, { shouldValidate: true });
+    }
+
+    const currentTime = form.getValues('scheduledTime');
+    if (currentTime && !CHRISTMAS_EVE_TIME_SLOTS.includes(currentTime)) {
+      form.setValue('scheduledTime', '', { shouldValidate: true });
+    }
+  }, [hasChristmasEveOnlyItem, form]);
   
   // Effect for category suggestion (for expenses)
   useEffect(() => {
@@ -1251,8 +1300,16 @@ export function TransactionForm({ setSheetOpen, onSaleFinalized, cart, cartTotal
                     <div className="p-4 sm:p-5 rounded-xl border-2 border-primary/20 bg-primary/5 shadow-sm">
                         <FormLabel className="text-base font-semibold text-primary">Agendamento Obrigatório</FormLabel>
                         <p className="text-sm text-muted-foreground mt-1 mb-4">
-                            Selecione a data e hora para a retirada ou entrega do seu pedido.
-                            {fromStorefront && " Atendemos sextas e sábados das 12:00 às 18:00."}
+                            {hasChristmasEveOnlyItem ? (
+                                <span className="text-red-700 dark:text-amber-300 font-medium">
+                                    🎄 Este pedido contém sobremesa na travessa de Natal. Encomenda exclusiva para o dia <strong>24/12 das 16:00 às 18:00</strong>.
+                                </span>
+                            ) : (
+                                <>
+                                    Selecione a data e hora para a retirada ou entrega do seu pedido.
+                                    {fromStorefront && " Atendemos sextas e sábados das 12:00 às 18:00."}
+                                </>
+                            )}
                         </p>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <FormField
@@ -1284,6 +1341,7 @@ export function TransactionForm({ setSheetOpen, onSaleFinalized, cart, cartTotal
                                             <Calendar
                                                 mode="single"
                                                 selected={field.value}
+                                                defaultMonth={hasChristmasEveOnlyItem ? getNextChristmasEveDate() : field.value}
                                                 onSelect={field.onChange}
                                                 disabled={(date) =>
                                                     !availableDates.some(
@@ -1308,14 +1366,14 @@ export function TransactionForm({ setSheetOpen, onSaleFinalized, cart, cartTotal
                                 render={({ field }) => (
                                     <FormItem>
                                         <FormLabel className="font-semibold">Horário <span className="text-destructive">*</span></FormLabel>
-                                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                        <Select onValueChange={field.onChange} value={field.value || ''}>
                                             <FormControl>
                                                 <SelectTrigger className="bg-background shadow-sm border-primary/30">
                                                     <SelectValue placeholder="Selecione o horário" />
                                                 </SelectTrigger>
                                             </FormControl>
                                             <SelectContent>
-                                                {getAvailableTimeSlots(fromStorefront).map(slot => (
+                                                {getAvailableTimeSlots(fromStorefront, hasChristmasEveOnlyItem).map(slot => (
                                                     <SelectItem key={slot} value={slot}>{slot}</SelectItem>
                                                 ))}
                                             </SelectContent>
