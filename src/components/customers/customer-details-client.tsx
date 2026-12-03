@@ -2,7 +2,7 @@
 import { useCustomer } from '@/app/lib/hooks/use-customer';
 import Loading from '@/app/(admin)/loading-component';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
-import { User, Home, Phone, ShoppingCart, ClipboardCopy, FileText, Download } from 'lucide-react';
+import { User, Home, Phone, ShoppingCart, ClipboardCopy, FileText, MapPin } from 'lucide-react';
 import { Button } from '../ui/button';
 import Link from 'next/link';
 import { EditCustomerDialog } from './edit-customer-dialog';
@@ -89,7 +89,7 @@ export function CustomerDetailsClient({ customerId }: CustomerDetailsClientProps
     );
   }
   
-  const fullAddress = [
+  const addressParts = [
     customer.street,
     customer.number,
     customer.complement,
@@ -97,7 +97,24 @@ export function CustomerDetailsClient({ customerId }: CustomerDetailsClientProps
     customer.city,
     customer.state,
     customer.cep,
-  ].filter(Boolean).join(', ');
+  ].map((part) => part?.trim()).filter(Boolean);
+
+  const fullAddress = addressParts.join(', ');
+
+  const mapsQueryParts = [
+    customer.street,
+    customer.number,
+    customer.neighborhood,
+    customer.city,
+    customer.state,
+    customer.cep,
+  ].map((part) => part?.trim()).filter(Boolean);
+
+  const googleMapsUrl = fullAddress
+    ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+        (mapsQueryParts.length > 0 ? mapsQueryParts : addressParts).join(', ')
+      )}`
+    : null;
 
   const hasAdditionalInfo = customer.whatsapp || fullAddress;
 
@@ -151,9 +168,19 @@ export function CustomerDetailsClient({ customerId }: CustomerDetailsClientProps
                         </div>
                     )}
                     {fullAddress && (
-                        <div className="flex items-start gap-3">
-                            <Home className="w-5 h-5 text-muted-foreground mt-1" />
-                            <p className="text-card-foreground">{fullAddress}</p>
+                        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                            <div className="flex items-start gap-3">
+                                <Home className="w-5 h-5 text-muted-foreground mt-0.5 shrink-0" />
+                                <p className="text-card-foreground">{fullAddress}</p>
+                            </div>
+                            {googleMapsUrl && (
+                                <Button asChild variant="outline" size="sm" className="w-fit shrink-0">
+                                    <a href={googleMapsUrl} target="_blank" rel="noopener noreferrer">
+                                        <MapPin className="h-4 w-4" />
+                                        Abrir no Google Maps
+                                    </a>
+                                </Button>
+                            )}
                         </div>
                     )}
                     {!hasAdditionalInfo && (
