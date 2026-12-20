@@ -362,8 +362,10 @@ export function POSClient() {
   const handleShareProduct = async (e: React.MouseEvent, product: Product) => {
     e.stopPropagation();
     
-    const hasSizes = product.sizes && product.sizes.length > 0;
-    const lowestPrice = hasSizes ? Math.min(...product.sizes!.map(s => s.price)) : product.price;
+    const hasSizes = Boolean(product.sizes && product.sizes.length > 0);
+    const sizePrices = hasSizes ? product.sizes!.map(s => Number(s.price)) : [];
+    const hasMultiplePrices = hasSizes && new Set(sizePrices).size > 1;
+    const lowestPrice = hasSizes ? Math.min(...sizePrices) : product.price;
     const hasPromo = product.isPromotion && product.promotionalPrice != null && product.promotionalPrice >= 0;
     const displayPrice = hasPromo ? product.promotionalPrice! : lowestPrice;
     
@@ -373,6 +375,8 @@ export function POSClient() {
     let text = '';
     if (hasPromo) {
         text = `🚨 *PROMOÇÃO!* 🚨\n\nConfira nosso delicioso *${product.name}* em oferta especial por apenas *${priceStr}*! 😋✨\n\nPeça aqui: ${productUrl}`;
+    } else if (hasMultiplePrices) {
+        text = `Confira nosso delicioso *${product.name}* a partir de *${priceStr}*! 😋✨\n\nPeça aqui: ${productUrl}`;
     } else {
         text = `Confira nosso delicioso *${product.name}* por apenas *${priceStr}*! 😋✨\n\nPeça aqui: ${productUrl}`;
     }
