@@ -1,4 +1,5 @@
 {
+  "id": "/",
   "name": "Doçuras da Fran",
   "short_name": "Doçuras da Fran",
   "description": "Seu assistente financeiro para confeitarias.",
@@ -11,12 +12,14 @@
     {
       "src": "/icons/icon-192x192.png",
       "sizes": "192x192",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any"
     },
     {
       "src": "/icons/icon-512x512.png",
       "sizes": "512x512",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any"
     },
     {
       "src": "/icons/icon-512x512.png",
@@ -25,9 +28,10 @@
       "purpose": "maskable"
     }
   ],
-  "theme_color": "#D94686",
+  "theme_color": "#be2d9f",
   "background_color": "#FDF2F8",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
   "orientation": "portrait"
 }
