@@ -151,3 +151,33 @@ export function getNextChristmasEveDate(referenceDate = new Date()): Date {
   const targetYear = referenceDate > christmasEveThisYear ? year + 1 : year;
   return new Date(targetYear, 11, 24, 0, 0, 0, 0);
 }
+
+export function getProductMinOrderQuantity(product?: {
+  name?: string;
+  hasMinOrder?: boolean;
+  minOrderQuantity?: number | null;
+}): number {
+  if (!product) return 1;
+
+  if (product.hasMinOrder === true) {
+    const qty = Number(product.minOrderQuantity);
+    return Number.isFinite(qty) && qty > 1 ? Math.floor(qty) : 1;
+  }
+
+  if (product.hasMinOrder === false) {
+    return 1;
+  }
+
+  // Fallback legado para produtos antigos antes da configuração individual no cadastro
+  if (product.name) {
+    const normalized = product.name
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '');
+    if (normalized.includes('copo da felicidade') || normalized.includes('brigaberry')) {
+      return 5;
+    }
+  }
+
+  return 1;
+}

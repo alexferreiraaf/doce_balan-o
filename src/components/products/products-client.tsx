@@ -10,7 +10,7 @@ import { Input } from '../ui/input';
 import { AddProductDialog } from './add-product-dialog';
 import { Package, Tag, ImageOff, Star, Percent, FileDown, Loader2, Search, X } from 'lucide-react';
 
-import { formatCurrency } from '@/lib/utils';
+import { formatCurrency, getProductMinOrderQuantity } from '@/lib/utils';
 import {
   Table,
   TableBody,
@@ -244,7 +244,16 @@ export function ProductsClient() {
                                         )}
                                       </div>
                                     </TableCell>
-                                    <TableCell className="font-medium">{product.name}</TableCell>
+                                    <TableCell className="font-medium">
+                                      <div className="flex flex-col">
+                                        <span>{product.name}</span>
+                                        {getProductMinOrderQuantity(product) > 1 && (
+                                          <span className="text-xs font-normal text-amber-600 dark:text-amber-400">
+                                            Pedido mínimo: {getProductMinOrderQuantity(product)} un.
+                                          </span>
+                                        )}
+                                      </div>
+                                    </TableCell>
                                     <TableCell>
                                       {product.isPromotion && product.promotionalPrice != null ? (
                                           <div className="flex flex-col">

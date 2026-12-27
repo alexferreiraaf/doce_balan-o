@@ -76,6 +76,8 @@ export interface Product {
   sizes?: ProductSize[];
   hasOptionals?: boolean;
   allowedOptionals?: string[];
+  hasMinOrder?: boolean;
+  minOrderQuantity?: number | null;
 }
 
 export interface Customer {

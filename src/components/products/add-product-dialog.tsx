@@ -66,6 +66,27 @@ const formSchema = z.object({
   sizes: z.array(sizeSchema).optional(),
   hasOptionals: z.boolean().default(false),
   allowedOptionals: z.array(z.string()).default([]),
+  hasMinOrder: z.boolean().default(false),
+  minOrderQuantity: z.preprocess(
+    (val) => (val === undefined || val === null || val === '' ? undefined : Number(val)),
+    z.number().optional()
+  ),
+}).superRefine((data, ctx) => {
+  if (data.hasMinOrder) {
+    if (data.minOrderQuantity === undefined || !Number.isFinite(data.minOrderQuantity)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Informe a quantidade mínima do pedido.',
+        path: ['minOrderQuantity'],
+      });
+    } else if (!Number.isInteger(data.minOrderQuantity) || data.minOrderQuantity < 1) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'A quantidade mínima deve ser um número inteiro maior ou igual a 1.',
+        path: ['minOrderQuantity'],
+      });
+    }
+  }
 });
 
 type ProductFormValues = z.infer<typeof formSchema>;
@@ -96,6 +117,8 @@ export function AddProductDialog() {
       sizes: [],
       hasOptionals: false,
       allowedOptionals: [],
+      hasMinOrder: false,
+      minOrderQuantity: 2,
     },
   });
 
@@ -106,6 +129,7 @@ export function AddProductDialog() {
 
   const isPromotion = form.watch("isPromotion");
   const hasSizes = form.watch("hasSizes");
+  const hasMinOrder = form.watch("hasMinOrder");
 
   const resetFormState = () => {
     form.reset();
@@ -173,6 +197,8 @@ export function AddProductDialog() {
         allowedOptionals: data.hasOptionals && Array.isArray(data.allowedOptionals)
           ? data.allowedOptionals.filter((id): id is string => typeof id === 'string' && id.length > 0)
           : [],
+        hasMinOrder: Boolean(data.hasMinOrder),
+        minOrderQuantity: data.hasMinOrder ? Math.max(1, Math.floor(Number(data.minOrderQuantity) || 1)) : null,
       };
 
       const productCollection = collection(firestore, collectionPath);
@@ -451,6 +477,61 @@ export function AddProductDialog() {
               )}
             />
             
+            <FormField
+              control={form.control}
+              name="hasMinOrder"
+              render={({ field }) => (
+                <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-sm">
+                  <div className="space-y-0.5">
+                    <FormLabel>Habilitar pedido mínimo</FormLabel>
+                    <FormDescription>
+                      Define uma quantidade mínima obrigatória para pedidos deste produto na loja.
+                    </FormDescription>
+                  </div>
+                  <FormControl>
+                    <Switch
+                      checked={field.value}
+                      onCheckedChange={(checked) => {
+                        field.onChange(checked);
+                        const currentQty = Number(form.getValues('minOrderQuantity'));
+                        if (checked && (!Number.isFinite(currentQty) || currentQty < 1)) {
+                          form.setValue('minOrderQuantity', 2);
+                        }
+                      }}
+                    />
+                  </FormControl>
+                </FormItem>
+              )}
+            />
+            {hasMinOrder && (
+              <FormField
+                control={form.control}
+                name="minOrderQuantity"
+                render={({ field }) => (
+                  <FormItem className="rounded-lg border p-3 bg-muted/20 animate-in slide-in-from-top-2">
+                    <FormLabel>Quantidade mínima do pedido</FormLabel>
+                    <FormControl>
+                      <Input
+                        type="number"
+                        min={1}
+                        step={1}
+                        placeholder="Ex: 5"
+                        value={field.value ?? ''}
+                        onChange={(e) => {
+                          const raw = e.target.value;
+                          field.onChange(raw === '' ? '' : Number(raw));
+                        }}
+                      />
+                    </FormControl>
+                    <FormDescription>
+                      Quantidade mínima de unidades que o cliente precisa pedir.
+                    </FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            )}
+
             <Separator className="my-4" />
             <FormField
               control={form.control}

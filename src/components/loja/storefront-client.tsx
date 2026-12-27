@@ -9,7 +9,7 @@ import { Card, CardContent, CardHeader } from '../ui/card';
 import { Button } from '../ui/button';
 import { Package, ShoppingCart, Tag, Trash2, X, Plus, Minus, Flame, Clock, Percent, ChevronDown, ChevronRight, MapPin, MessageCircle } from 'lucide-react';
 import Image from 'next/image';
-import { formatCurrency, isChristmasEveOnlyProduct } from '@/lib/utils';
+import { formatCurrency, getProductMinOrderQuantity, isChristmasEveOnlyProduct } from '@/lib/utils';
 import { WhiskIcon } from '../icons/whisk-icon';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetFooter } from '../ui/sheet';
 import { ScrollArea } from '../ui/scroll-area';
@@ -45,16 +45,6 @@ const weekDayMap: Record<number, DayOfWeek> = {
   4: 'thursday',
   5: 'friday',
   6: 'saturday',
-};
-
-
-const getMinimumQuantity = (productName?: string): number => {
-  if (!productName) return 1;
-  const normalized = productName.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  if (normalized.includes('copo da felicidade') || normalized.includes('brigaberry')) {
-    return 5;
-  }
-  return 1;
 };
 
 interface StorefrontClientProps {
@@ -184,7 +174,7 @@ export function StorefrontClient({
         try {
           const parsed: CartItem[] = JSON.parse(savedCart);
           const normalizedCart = parsed.map(item => {
-            const minQty = getMinimumQuantity(item.name);
+            const minQty = getProductMinOrderQuantity(item);
             return item.quantity < minQty ? { ...item, quantity: minQty } : item;
           });
           setCart(normalizedCart);
@@ -259,6 +249,38 @@ export function StorefrontClient({
     return cart.reduce((total, item) => total + item.quantity, 0);
   }, [cart]);
 
+  const getCartItemMinQuantity = (item?: CartItem): number => {
+    if (!item) return 1;
+    const matchedProduct = products.find(
+      (p) => p.id === item.id || item.id.startsWith(`${p.id}-`)
+    );
+    return getProductMinOrderQuantity(matchedProduct ?? item);
+  };
+
+  useEffect(() => {
+    if (!isClient || products.length === 0) return;
+    setCart((currentCart) => {
+      let changed = false;
+      const updated = currentCart.map((item) => {
+        const matchedProduct = products.find(
+          (p) => p.id === item.id || item.id.startsWith(`${p.id}-`)
+        );
+        const minQty = getProductMinOrderQuantity(matchedProduct ?? item);
+        if (item.quantity < minQty) {
+          changed = true;
+          return {
+            ...item,
+            hasMinOrder: matchedProduct?.hasMinOrder ?? item.hasMinOrder,
+            minOrderQuantity: matchedProduct?.minOrderQuantity ?? item.minOrderQuantity,
+            quantity: minQty,
+          };
+        }
+        return item;
+      });
+      return changed ? updated : currentCart;
+    });
+  }, [products, isClient]);
+
   const handleAddToCart = (product: Product, size?: ProductSize) => {
     if (product.isAvailable === false) {
       toast({
@@ -295,7 +317,7 @@ export function StorefrontClient({
       promotionalPrice: (hasPromo || isPromoSize) ? effectivePrice : undefined,
     };
 
-    const minQty = getMinimumQuantity(product.name);
+    const minQty = getProductMinOrderQuantity(product);
 
     setCart(currentCart => {
       const existingItem = currentCart.find(item => item.id === finalProduct.id);
@@ -314,7 +336,7 @@ export function StorefrontClient({
   const handleUpdateQuantity = (productId: string, quantity: number) => {
     if (quantity > 0) {
       const targetItem = cart.find(item => item.id === productId);
-      const minQty = getMinimumQuantity(targetItem?.name);
+      const minQty = getCartItemMinQuantity(targetItem);
       if (quantity < minQty) {
         toast({
           title: 'Quantidade mínima',
@@ -335,16 +357,16 @@ export function StorefrontClient({
   };
 
   const handleFinalizeClick = () => {
-    const invalidItem = cart.find(item => item.quantity < getMinimumQuantity(item.name));
+    const invalidItem = cart.find(item => item.quantity < getCartItemMinQuantity(item));
     if (invalidItem) {
-      const minQty = getMinimumQuantity(invalidItem.name);
+      const minQty = getCartItemMinQuantity(invalidItem);
       toast({
         variant: 'destructive',
         title: 'Quantidade mínima não atingida',
         description: `O produto "${invalidItem.name}" exige pedido mínimo de ${minQty} unidades.`,
       });
       setCart(currentCart => currentCart.map(item => {
-        const min = getMinimumQuantity(item.name);
+        const min = getCartItemMinQuantity(item);
         return item.quantity < min ? { ...item, quantity: min } : item;
       }));
       return;
@@ -418,7 +440,7 @@ export function StorefrontClient({
     const lowestPrice = hasSizes ? Math.min(...product.sizes!.map(s => s.price)) : product.price;
     const displayPrice = hasPromo ? product.promotionalPrice! : lowestPrice;
     const isAvailable = product.isAvailable ?? true;
-    const minQty = getMinimumQuantity(product.name);
+    const minQty = getProductMinOrderQuantity(product);
     const productCat = categories.find(c => c.id === product.categoryId);
     const isChristmasProduct = isChristmasThemeActive || Boolean(productCat && productCat.name.trim().toLowerCase().includes('natal'));
     
@@ -915,7 +937,7 @@ export function StorefrontClient({
                         <p className="font-semibold text-sm leading-tight">{item.name}</p>
                         <p className="text-xs text-muted-foreground">
                           {formatCurrency(item.promotionalPrice ?? item.price)}
-                          {getMinimumQuantity(item.name) > 1 && ` • Mín. ${getMinimumQuantity(item.name)} un.`}
+                          {getCartItemMinQuantity(item) > 1 && ` • Mín. ${getCartItemMinQuantity(item)} un.`}
                         </p>
                         {isChristmasEveOnlyProduct(item.name) && (
                           <p className="text-[11px] font-medium text-red-700 dark:text-amber-300 mt-0.5">
